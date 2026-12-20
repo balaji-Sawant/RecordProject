@@ -111,7 +111,7 @@ Windows 64-bit only.
 
 ## Git (added 20 Dec 2026)
 
-- Repo at D:\RecordProject, branch `main` tracking `origin/main`. Origin is the repo (created **public** by mistake on 20 Dec 2026; the user meant private. Check Settings → Danger Zone)
+- Repo at D:\RecordProject, branch `main` tracking `origin/main`. Origin is the **public** repo (the user chose to keep it public, 20 Dec 2026: never commit secrets or personal files)
   https://github.com/balaji-Sawant/RecordProject (pushed 20 Dec 2026).
 - Push auth: the "Good Class" fine-grained token in Windows Credential Manager. It has no expiry and covers
   GoodClass, StudyQuiet and RecordProject with Contents read/write. A 403 on push means the token lost access,
