@@ -109,6 +109,13 @@ Windows 64-bit only.
 - Rebuilding while the user has the app open does replace the jar, but their running window then
   has stale code. Tell them to restart it. Never stop their javaw process yourself.
 
+## Git (added 20 Dec 2026)
+
+- Local repo at D:\RecordProject, branch `main`, first commit 9fabd6d. No remote yet; it is not on GitHub.
+- Author is set in this repo only: Balaji Sawant, the same as the user's other repos. There is no global git identity on this PC.
+- `.gitattributes` forces CRLF for `.bat`/`.cmd`; everything else is stored LF.
+- Ignored: target/, dist/, *.wav, *.mp3, *.mp4, IDE files.
+
 ## The .exe (added 20 Dec 2026)
 
 - `package.bat` → `build.bat`, then `jpackage --type app-image` (JDK 21) → `dist\SystemAudioRecorder\`
