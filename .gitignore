@@ -1,0 +1,7 @@
+target/
+*.wav
+.idea/
+*.iml
+dist/
+*.mp3
+*.mp4

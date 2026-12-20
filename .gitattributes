@@ -1,0 +1,6 @@
+# Normalise text to LF in the repo; Windows scripts must stay CRLF or cmd misreads them.
+* text=auto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ico binary
+*.png binary
