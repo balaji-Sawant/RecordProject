@@ -122,6 +122,11 @@ Windows 64-bit only.
 
 ## The .exe (added 20 Dec 2026)
 
+- Releases: v1.0.0 (20 Dec 2026) at https://github.com/balaji-Sawant/RecordProject/releases with
+  `SystemAudioRecorder-windows.zip` attached. No gh CLI here: releases are made through the REST API with the token from
+  `git credential fill` (the token's Contents read/write covers releases). For a new one, bump `--app-version` in package.bat,
+  run it, tag `vX.Y.Z`, push the tag, then create the release and upload the zip to the release's `upload_url`.
+
 - `package.bat` → `build.bat`, then `jpackage --type app-image` (JDK 21) → `dist\SystemAudioRecorder\`
   (exe + trimmed runtime, ~112 MB) and `dist\SystemAudioRecorder-windows.zip` (~61 MB). `dist/` is git-ignored.
 - No WiX on this PC, so there is no `--type exe`/`msi` installer. To get one, install WiX 3 and change `--type`.
