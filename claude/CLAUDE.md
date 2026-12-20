@@ -111,7 +111,11 @@ Windows 64-bit only.
 
 ## Git (added 20 Dec 2026)
 
-- Local repo at D:\RecordProject, branch `main`, first commit 9fabd6d. No remote yet; it is not on GitHub.
+- Repo at D:\RecordProject, branch `main` tracking `origin/main`. Origin is the **private** repo
+  https://github.com/balaji-Sawant/RecordProject (pushed 20 Dec 2026).
+- Push auth: the "Good Class" fine-grained token in Windows Credential Manager. It has no expiry and covers
+  GoodClass, StudyQuiet and RecordProject with Contents read/write. A 403 on push means the token lost access,
+  not that the code is wrong. There is no `gh` CLI on this PC, and the token can't create repos: the user makes new ones on github.com.
 - Author is set in this repo only: Balaji Sawant, the same as the user's other repos. There is no global git identity on this PC.
 - `.gitattributes` forces CRLF for `.bat`/`.cmd`; everything else is stored LF.
 - Ignored: target/, dist/, *.wav, *.mp3, *.mp4, IDE files.
