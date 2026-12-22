@@ -109,6 +109,33 @@ Windows 64-bit only.
 - Rebuilding while the user has the app open does replace the jar, but their running window then
   has stale code. Tell them to restart it. Never stop their javaw process yourself.
 
+## Song details (added 22 Dec 2026)
+
+The user asked for this because other Claude sessions spent 5–10+ minutes re-transcribing each song (whisper) before
+making a video of it. Now the recorder writes `<song>.details.json` once, and the sessions read it (memory note
+`song-details-files`).
+
+- `src/main/resources/song_details.py` does the work (Python 3.12 + faster-whisper "small", int8, CPU). It is
+  packed in the jar; `details/SongDetails.java` copies it to `%LOCALAPPDATA%\SystemAudioRecorder\` and runs
+  `python -I -X utf8 song_details.py <song> --lang <code> [--force] [--max-minutes 15]`, one job at a time on a
+  daemon thread. It reads `STEP` / `PROGRESS` / `DONE` / `SKIP` lines from stdout. The script sets itself to BELOW_NORMAL priority.
+- Python is found as `%LOCALAPPDATA%\Programs\Python\Python3*\python.exe`, then `python`, then `py`. It must import
+  `faster_whisper, av, numpy`. If none does, the checkbox and the button are disabled (tooltip says why).
+- UI: Record tab checkbox "Save song details after recording" (pref `songDetails`, default on) + Language
+  (`songLanguage`: Detect/Marathi/Hindi/English). After Stop, every saved file is queued with a 15-minute limit.
+  **Song details…** opens `SongDetailsDialog`: song path (typed paths load their lyrics too, so Create never wipes
+  them), lyrics box (Nirmala UI font: Segoe UI has no Devanagari), language, "Listen again" (`--force`). The status
+  shows on the second line under the list.
+- Lyrics (`<song>.lyrics.txt`) are matched to the heard words by a global letter alignment (`align()`, numpy
+  Needleman-Wunsch on folded letters: ळ=ल, ण=न, long=short vowels…). Headings (मुखडा, कडवे…, [Chorus], 🎵 lines)
+  are sections, not lines. Unheard lines get `estimated: true`. A rerun with new lyrics reuses the saved words
+  (seconds), also when the song was renamed (matched by `size_bytes`).
+- Measured on this i5-6300U: beach song 2:05 → 6 min, 44 lines, 2–3 unsure; an 11 s clip → 22 s. Lessons, don't undo:
+  - `beam_size=1` was 2x faster but lost half the words and produced junk.
+  - Without `temperature=[0, 0.4]`, Whisper's retries on singing doubled the time.
+  - The lyric hint is echoed back as made-up words all at one instant; `drop_collapsed()` removes them.
+  - `faster_whisper.decode_audio` breaks with this PyAV, so `read_audio()` uses av directly.
+
 ## Git (added 20 Dec 2026)
 
 - Repo at D:\RecordProject, branch `main` tracking `origin/main`. Origin is the **public** repo (the user chose to keep it public, 20 Dec 2026: never commit secrets or personal files)

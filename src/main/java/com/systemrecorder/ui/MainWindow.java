@@ -1,5 +1,6 @@
 package com.systemrecorder.ui;
 
+import com.systemrecorder.details.SongDetails;
 import com.systemrecorder.record.OutputFormat;
 import com.systemrecorder.record.RecordSettings;
 import com.systemrecorder.record.Recorder;
@@ -56,6 +57,12 @@ public final class MainWindow extends JFrame {
     private final VideoAudioPanel videoPanel =
             new VideoAudioPanel(() -> Paths.get(folderField.getText().trim().isEmpty() ? "." : folderField.getText().trim()));
     private final JButton useInVideoButton = new JButton("Use selected in \"Add audio to video\" →");
+    private final JButton detailsButton = new JButton("Song details…");
+    private final JCheckBox detailsBox = new JCheckBox("Save song details after recording (lyric times, for video work)");
+    private final JComboBox<SongDetails.Language> languageBox = new JComboBox<>(SongDetails.Language.values());
+    private final JLabel detailsLabel = new JLabel(" ");
+    private final SongDetails songDetails = new SongDetails(new DetailsListener());
+    private volatile boolean detailsAvailable;
     private TrayController tray;
     private boolean toldAboutTray;
 
@@ -90,6 +97,7 @@ public final class MainWindow extends JFrame {
             public void exitApp() { exit(); }
         });
         updateEnabled();
+        checkSongDetails();
         pack();
         setMinimumSize(getSize());
         setLocationRelativeTo(null);
@@ -182,6 +190,11 @@ public final class MainWindow extends JFrame {
         form.add(row(splitBox, splitMinutes, new JLabel(" minutes")), c);
         c.gridy = 4;
         form.add(row(stopBox, stopMinutes, new JLabel(" minutes")), c);
+        c.gridy = 5;
+        detailsBox.setToolTipText("<html>Writes song.details.json next to each recording (up to 15 minutes long):<br>"
+                + "lyric lines with times, heard words, silences, tempo. Runs in the background.</html>");
+        languageBox.setToolTipText("Language of the singing");
+        form.add(row(detailsBox, new JLabel("   Language: "), languageBox), c);
         c.gridwidth = 1;
 
         // form + buttons + meter keep their natural height; the saved list takes any spare
@@ -220,6 +233,7 @@ public final class MainWindow extends JFrame {
         JPanel bottom = new JPanel(new BorderLayout(0, 6));
         JList<Path> list = savedList;
         list.setVisibleRowCount(5);
+        list.setFont(SongDetailsDialog.devanagariFont(list.getFont())); // Marathi/Hindi file names
         list.setCellRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
@@ -252,12 +266,20 @@ public final class MainWindow extends JFrame {
             videoPanel.setSong(p);
             tabs.setSelectedComponent(videoPanel);
         });
-        JPanel useRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        detailsButton.setToolTipText("Paste the lyrics of a song and save its details (lyric line times)");
+        detailsButton.addActionListener(e -> openDetailsDialog());
+        JPanel useRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        useRow.add(detailsButton);
         useRow.add(useInVideoButton);
         listPanel.add(useRow, BorderLayout.SOUTH);
+        Theme.muted(detailsLabel);
+        detailsLabel.setFont(SongDetailsDialog.devanagariFont(detailsLabel.getFont()));
         bottom.add(listPanel, BorderLayout.CENTER);
         Theme.muted(statusLabel);
-        bottom.add(statusLabel, BorderLayout.SOUTH);
+        JPanel statusLines = new JPanel(new GridLayout(2, 1, 0, 2)); // recording status, then song details status
+        statusLines.add(statusLabel);
+        statusLines.add(detailsLabel);
+        bottom.add(statusLines, BorderLayout.SOUTH);
         root.add(bottom, BorderLayout.CENTER);
         return root;
     }
@@ -377,6 +399,7 @@ public final class MainWindow extends JFrame {
                 Thread.currentThread().interrupt();
             }
         }
+        songDetails.shutdown();
         videoPanel.cancelIfBusy(); // a half-made video is deleted, not left behind
         videoPanel.closePreview();
         if (tray != null) tray.remove();
@@ -465,8 +488,72 @@ public final class MainWindow extends JFrame {
                 } else {
                     statusLabel.setText("Saved " + files.size() + (files.size() == 1 ? " file" : " files")
                             + " in " + files.get(0).getParent());
+                    if (detailsBox.isSelected() && detailsAvailable) {
+                        for (Path f : files) songDetails.submitAuto(f, (SongDetails.Language) languageBox.getSelectedItem());
+                    }
                     if (tray != null && !isVisible()) tray.notify(statusLabel.getText());
                 }
+            });
+        }
+    }
+
+    // --- song details ----------------------------------------------------------
+
+    /** Python + faster-whisper are looked for once, off the Swing thread (starting Python takes a moment). */
+    private void checkSongDetails() {
+        detailsButton.setEnabled(false);
+        Thread t = new Thread(() -> {
+            boolean ok = SongDetails.available();
+            SwingUtilities.invokeLater(() -> {
+                detailsAvailable = ok;
+                detailsButton.setEnabled(ok);
+                if (!ok) {
+                    detailsBox.setEnabled(false);
+                    languageBox.setEnabled(false);
+                    String why = "Needs Python with faster-whisper (pip install faster-whisper)";
+                    detailsBox.setToolTipText(why);
+                    detailsButton.setToolTipText(why);
+                }
+            });
+        }, "song-details-check");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void openDetailsDialog() {
+        Path selected = savedList.getSelectedValue();
+        if (selected != null && recorder != null && savedFiles.indexOf(selected) == 0) {
+            showError("That file is still being recorded. Stop or start a new recording first.");
+            return;
+        }
+        new SongDetailsDialog(this, selected, (SongDetails.Language) languageBox.getSelectedItem(), r -> {
+            songDetails.submit(r.song(), r.language(), r.force());
+            detailsLabel.setText("Song details queued: " + r.song().getFileName());
+        }).setVisible(true);
+    }
+
+    private final class DetailsListener implements SongDetails.Listener {
+        @Override
+        public void onProgress(Path song, String text) {
+            SwingUtilities.invokeLater(() -> {
+                Theme.muted(detailsLabel);
+                detailsLabel.setText("Song details for " + song.getFileName() + ": " + text
+                        + (songDetails.pending() > 1 ? "  (" + (songDetails.pending() - 1) + " more waiting)" : ""));
+            });
+        }
+
+        @Override
+        public void onDone(Path song, Path details, String summary) {
+            SwingUtilities.invokeLater(() -> detailsLabel.setText(summary.startsWith("SKIP")
+                    ? "No song details for " + song.getFileName() + ": " + summary.substring(5)
+                    : "Saved " + details.getFileName() + "  (" + summary + ")"));
+        }
+
+        @Override
+        public void onFailed(Path song, String error) {
+            SwingUtilities.invokeLater(() -> {
+                detailsLabel.setText("Song details for " + song.getFileName() + " failed: " + error);
+                Theme.danger(detailsLabel);
             });
         }
     }
@@ -488,6 +575,12 @@ public final class MainWindow extends JFrame {
         }
         bitrateBox.setSelectedIndex(Math.min(BITRATES.length - 1, Math.max(0, PREFS.getInt("bitrateIndex", 1))));
         stopMinutes.setValue(PREFS.getInt("stopMinutes", 30));
+        detailsBox.setSelected(PREFS.getBoolean("songDetails", true));
+        try {
+            languageBox.setSelectedItem(SongDetails.Language.valueOf(PREFS.get("songLanguage", "AUTO")));
+        } catch (IllegalArgumentException ignored) {
+            languageBox.setSelectedItem(SongDetails.Language.AUTO);
+        }
     }
 
     private void savePrefs() {
@@ -499,6 +592,8 @@ public final class MainWindow extends JFrame {
         PREFS.put("outputFormat", ((OutputFormat) formatBox.getSelectedItem()).name());
         PREFS.putInt("bitrateIndex", bitrateBox.getSelectedIndex());
         PREFS.putInt("stopMinutes", (Integer) stopMinutes.getValue());
+        PREFS.putBoolean("songDetails", detailsBox.isSelected());
+        PREFS.put("songLanguage", ((SongDetails.Language) languageBox.getSelectedItem()).name());
     }
 
     private static long minutes(JSpinner s) {

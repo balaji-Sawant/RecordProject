@@ -21,6 +21,15 @@ clicked. The level meter moves smoothly from green to red with a peak marker, an
 pulses beside the timer while recording (amber when paused). Tabs and the preview fade in.
 The effects use almost no CPU when nothing is moving.
 
+**Song details (for video work):** after each recording up to 15 minutes long, the app saves
+`<song>.details.json` next to it in the background: each sung line with its start and end time,
+every heard word, silences, loudness and a rough tempo. Click **Song details…** to paste a song's
+lyrics: the details then hold your exact lyric lines with their times (saved as `<song>.lyrics.txt`).
+Anything that later cuts a video to the song can read these times instead of listening to the song again.
+It needs Python with `pip install faster-whisper`; without that the option is greyed out. It takes about
+3 minutes per minute of song on an older laptop, and runs at low priority. Turn it off with
+"Save song details after recording".
+
 ## Use it
 
 1. Build once: double-click `build.bat`. This produces `target\SystemAudioRecorder.jar`.
